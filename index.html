@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyLens – Exam Question Analyzer</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#1b1f2a;--mu:#667085;--ln:#e4e7ec;--ac:#4f46e5;--at:#fff;--hi:#dc2626;--md:#d97706;--lo:#16a34a;--bar:#e0e7ff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c2e;--tx:#eef0f8;--mu:#9aa3b8;--ln:#2a3050;--ac:#818cf8;--at:#0f1220;--hi:#f87171;--md:#fbbf24;--lo:#4ade80;--bar:#2a3050;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#181c2e;--tx:#eef0f8;--mu:#9aa3b8;--ln:#2a3050;--ac:#818cf8;--at:#0f1220;--hi:#f87171;--md:#fbbf24;--lo:#4ade80;--bar:#2a3050;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 4px}
+.sub{color:var(--mu);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{font-size:1.05rem;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 6px}
+textarea,input[type=text]{width:100%;border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--tx)}
+textarea{min-height:170px;resize:vertical}
+.hint,.note{font-size:.82rem;color:var(--mu);margin:6px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;font-weight:600;border-radius:10px;padding:10px 16px;border:1px solid var(--ln);background:var(--card);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);color:var(--at);border-color:var(--ac)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.st b{display:block;font-size:1.4rem}
+.st span{font-size:.78rem;color:var(--mu)}
+.bar{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.9rem}
+.bn{flex:0 0 38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{flex:1;background:var(--bar);border-radius:6px;height:14px;overflow:hidden}
+.bt i{display:block;height:100%;background:var(--ac);border-radius:6px}
+.bp{flex:0 0 40px;text-align:right;color:var(--mu);font-size:.82rem}
+.q{border-top:1px solid var(--ln);padding:12px 0}
+.q:first-child{border-top:0}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 9px;margin-bottom:4px;color:var(--at)}
+.H{background:var(--hi)}.M{background:var(--md)}.L{background:var(--lo)}
+.meta{font-size:.8rem;color:var(--mu);margin-top:3px}
+#res{display:none}
+.ai{margin-top:8px;font-size:.85rem;padding:6px 12px}
+.ans{white-space:pre-wrap;font-size:.92rem;margin-top:8px;padding:10px;border-radius:10px;background:var(--bg);display:none}
+.pro{border:2px solid var(--ac)}
+.price{font-size:1.6rem;font-weight:800}
+.pro ul{padding-left:20px;margin:8px 0}
+a.btn{display:inline-block;text-decoration:none;background:var(--ac);color:var(--at);font-weight:600;border-radius:10px;padding:10px 16px}
+</style></head>
+<body><main>
+<h1>📚 StudyLens</h1>
+<p class="sub">Paste past question papers. Get topic weightage and the questions most likely to come again.</p>
+
+<section class="card">
+<h2>1. Add your question papers</h2>
+<label for="papers">Questions (one per line)</label>
+<textarea id="papers" placeholder="2023|5|Explain photosynthesis&#10;2022|10|Describe the structure of DNA&#10;Define osmosis"></textarea>
+<p class="hint">Optional format: year|marks|question. Plain lines work too. Load a .txt file, or copy the text from your PDF and paste it here.</p>
+<input type="file" id="f" accept=".txt,.csv" style="margin-top:8px">
+<label for="syl">Syllabus topics (optional)</label>
+<input type="text" id="syl" placeholder="Photosynthesis, Cell division, DNA, Enzymes">
+<p class="hint">Leave empty and topics are detected automatically.</p>
+<div class="row"><button class="p" id="go">Analyze</button><button id="demo">Try sample</button><button id="clr">Clear</button></div>
+<p id="msg" class="hint"></p>
+</section>
+
+<div id="res">
+<section class="card"><h2>Overview</h2><div class="stats" id="stats"></div></section>
+<section class="card"><h2>Topic weightage</h2><div id="topics"></div><p class="note">Share of total marks (or of question count when marks are missing).</p></section>
+<section class="card"><h2>Most likely important questions</h2><div id="list"></div>
+<p class="note">Ranked by how often a question repeats, its marks, how heavy its topic is, and how recent it was. This is a pattern-based guess, not a guarantee, so still cover the full syllabus.</p></section>
+</div>
+<section class="card pro" id="pro">
+<h2>⭐ StudyLens Premium</h2>
+<div class="price" id="price"></div>
+<ul><li>Sharper, exam-ready answers sized to the marks</li><li>Key points examiners look for, memory tricks and likely follow-up questions</li><li>Stronger AI model and unlimited answers</li></ul>
+<p class="note">Free plan: short AI answers, limited per day.</p>
+<div class="row"><a class="btn" id="buy" target="_blank" rel="noopener">Upgrade</a></div>
+<label for="lic">Already bought? Enter your licence key</label>
+<input type="text" id="lic" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX">
+<div class="row"><button id="savelic">Activate</button></div><p id="lm" class="hint"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const CONFIG={API_URL:'https://YOUR-WORKER.workers.dev',BUY_URL:'https://YOURNAME.gumroad.com/l/studylens',PRICE:'$4.99 / month'};
+let CS=[];
+const STOP=new Set(`the and for with from this that these those what when where why how which who whom whose into than then are was were been being its not any all about using also can may does did your you their his her they our each one two three four five six seven eight nine ten explain define describe discuss write short note notes briefly state list give differentiate difference between distinguish compare comparison mention name enumerate elaborate illustrate example examples following mark marks question questions answer answers class draw diagram detail details brief long essay solve find prove show calculate derive evaluate justify critically analyse analyze comment`.split(/\s+/));
+const disp={};
+const stem=w=>{const s=w.length>4?w.replace(/ies$/,'y').replace(/(ing|ed|es|s)$/,''):w;if(!disp[s])disp[s]=w;return s};
+const toks=t=>t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)).map(stem);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+function parse(txt){return txt.split('\n').map(l=>l.trim()).filter(l=>l.length>5).map(l=>{
+ const p=l.split('|').map(s=>s.trim());let y=null,m=null,t=l;
+ if(p.length>=3&&/^\d{4}$/.test(p[0])){y=+p[0];m=parseFloat(p[1])||null;t=p.slice(2).join(' ')}
+ else if(p.length==2&&/^\d{4}$/.test(p[0])){y=+p[0];t=p[1]}
+ t=t.replace(/^\s*(q\.?\s*)?\d+[\).:]\s*/i,'');
+ return{t,y,m,k:new Set(toks(t))}}).filter(q=>q.k.size)}
+
+function sim(a,b){let i=0;a.forEach(x=>b.has(x)&&i++);return i/(a.size+b.size-i)>=.5||(i>=2&&i/Math.min(a.size,b.size)>=.6)}
+function cluster(qs){const cs=[];qs.forEach(q=>{const c=cs.find(c=>sim(q.k,c.r.k));c?c.items.push(q):cs.push({r:q,items:[q]})});return cs}
+
+function run(){
+ const qs=parse($('papers').value),m=$('msg');
+ if(qs.length<3){m.textContent='Add at least 3 questions to see patterns.';$('res').style.display='none';return}
+ m.textContent='';
+ try{localStorage.setItem('sl',JSON.stringify([$('papers').value,$('syl').value]))}catch(e){}
+ const df={};qs.forEach(q=>q.k.forEach(x=>df[x]=(df[x]||0)+1));
+ const syl=$('syl').value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean).map(n=>({n,k:new Set(toks(n))}));
+ qs.forEach(q=>{
+  let tp='Other';
+  if(syl.length){let b=0;syl.forEach(s=>{let o=0;q.k.forEach(x=>s.k.has(x)&&o++);if(o>b){b=o;tp=s.n}})}
+  else{let b=1,t='';q.k.forEach(x=>{if(df[x]>b||(df[x]==b&&b>1&&x.length>t.length)){b=df[x];t=x}});tp=t?cap(disp[t]||t):'Other (one-off)'}
+  q.tp=tp});
+ const tw={};let tot=0;
+ qs.forEach(q=>{const w=q.m||1;tw[q.tp]=(tw[q.tp]||0)+w;tot+=w});
+ const yrs=qs.map(q=>q.y).filter(Boolean),mn=Math.min(...yrs),mx=Math.max(...yrs);
+ const cs=cluster(qs).map(c=>{
+  const it=c.items,n=it.length,ms=it.filter(q=>q.m).map(q=>q.m),am=ms.length?ms.reduce((a,b)=>a+b)/ms.length:0;
+  const ly=Math.max(0,...it.map(q=>q.y||0)),sh=tw[c.r.tp]/tot;
+  const rec=yrs.length&&ly?(ly-mn)/((mx-mn)||1)*5:0;
+  const best=[...it].sort((a,b)=>(b.y||0)-(a.y||0))[0];
+  return{t:best.t,tp:c.r.tp,n,am,sc:n*10+am*1.5+sh*30+rec,ys:[...new Set(it.map(q=>q.y).filter(Boolean))].sort()}
+ }).sort((a,b)=>b.sc-a.sc);
+ const tops=Object.keys(tw).sort((a,b)=>tw[b]-tw[a]),mxw=tw[tops[0]];
+ $('stats').innerHTML=[[qs.length,'questions'],[cs.filter(c=>c.n>1).length,'repeated'],[tops.length,'topics']].map(([a,b])=>`<div class="st"><b>${a}</b><span>${b}</span></div>`).join('');
+ $('topics').innerHTML=tops.slice(0,8).map(t=>`<div class="bar"><span class="bn">${esc(t)}</span><span class="bt"><i style="width:${tw[t]/mxw*100}%"></i></span><span class="bp">${Math.round(tw[t]/tot*100)}%</span></div>`).join('');
+ const N=cs.length,hi=Math.max(3,Math.ceil(N*.25)),md=Math.ceil(N*.6),L={H:'High',M:'Medium',L:'Low'};
+ CS=cs.slice(0,15);$('list').innerHTML=CS.map((c,i)=>{const p=i<hi?'H':i<md?'M':'L';
+  return `<div class="q"><span class="tag ${p}">${L[p]} priority</span><div>${esc(c.t)}</div><div class="meta">${esc(c.tp)} · ${c.n>1?'asked '+c.n+'×':'asked once'}${c.ys.length?' ('+c.ys.join(', ')+')':''}${c.am?' · ~'+Math.round(c.am)+' marks':''}</div><button class="ai" data-i="${i}">✨ AI answer</button><div class="ans" id="a${i}"></div></div>`}).join('');
+ $('res').style.display='block';$('res').scrollIntoView({behavior:'smooth'});
+}
+
+const SAMPLE=`2021|5|Explain the process of photosynthesis
+2022|5|Describe photosynthesis and its light reactions
+2023|10|Explain photosynthesis and the Calvin cycle
+2021|2|Define osmosis
+2023|3|What is osmosis? Give examples
+2022|5|Differentiate between mitosis and meiosis
+2023|5|Explain the stages of mitosis
+2021|10|Describe the structure of DNA
+2022|5|Write a note on DNA replication
+2023|5|Explain DNA replication
+2021|3|Define enzymes
+2022|5|Explain enzyme action and factors affecting it
+2023|2|What is an enzyme
+2022|5|Explain the structure of a cell`;
+
+$('go').onclick=run;
+$('demo').onclick=()=>{$('papers').value=SAMPLE;$('syl').value='';run()};
+$('clr').onclick=()=>{$('papers').value='';$('syl').value='';$('res').style.display='none';$('msg').textContent=''};
+$('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('papers').value=($('papers').value+'\n'+r.result).trim()};r.readAsText(f)};
+try{const s=JSON.parse(localStorage.getItem('sl')||'null');if(s){$('papers').value=s[0];$('syl').value=s[1]}}catch(e){}
+$('price').textContent=CONFIG.PRICE;$('buy').href=CONFIG.BUY_URL;
+const getLic=()=>{try{return localStorage.getItem('lic')||''}catch(e){return ''}};
+$('lic').value=getLic();
+$('savelic').onclick=()=>{const v=$('lic').value.trim();try{localStorage.setItem('lic',v)}catch(e){}$('lm').textContent=v?'Saved. Your next AI answer will check it.':'Licence removed.'};
+$('list').onclick=async e=>{const b=e.target.closest('.ai');if(!b)return;const i=b.dataset.i,c=CS[i],o=$('a'+i);o.style.display='block';o.textContent='Thinking…';b.disabled=true;
+ try{const r=await fetch(CONFIG.API_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:c.t,topic:c.tp,marks:Math.round(c.am)||null,licence:getLic()})});const d=await r.json();
+ o.textContent=r.ok?(d.premium?'⭐ Premium answer\n\n':'')+d.answer+(d.premium?'':'\n\n— Free answer. Upgrade for a sharper, exam-ready one.'):(d.error||'Something went wrong.')}
+ catch(err){o.textContent='Could not reach the AI service. Check CONFIG.API_URL in index.html.'}
+ b.disabled=false};
+</script></body></html>
